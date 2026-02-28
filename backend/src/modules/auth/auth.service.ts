@@ -125,7 +125,11 @@ export const authService = {
       throw AppError.unauthorized(GENERIC_LOGIN_ERROR);
     }
 
+    logger.info(`[Auth:Login] Step 3 — Hash prefix: "${passwordHash.substring(0, 4)}", longueur: ${passwordHash.length}`);
+
     const isPasswordValid = await bcrypt.compare(password, passwordHash);
+    logger.info(`[Auth:Login] Step 4 — bcrypt.compare result: ${isPasswordValid}`);
+
     if (!isPasswordValid) {
       await authService.incrementFailedAttempts(user.id);
       await createAuditLog({

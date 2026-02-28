@@ -38,40 +38,47 @@ export const getById = async (req: Request, res: Response): Promise<void> => {
 };
 
 export const upload = async (req: Request, res: Response): Promise<void> => {
-  const file = req.file;
-  if (!file || !file.buffer) {
-    ApiResponse.error(res, 'Fichier requis', HttpStatus.BAD_REQUEST);
-    return;
-  }
+  try {
+    const file = req.file;
+    if (!file || !file.buffer) {
+      ApiResponse.error(res, 'Fichier requis', HttpStatus.BAD_REQUEST);
+      return;
+    }
 
-  const body = req.body as { title?: string; description?: string; category?: string; confidentialityLevel?: string; tags?: string };
-  if (!body.title || !body.category || !body.confidentialityLevel) {
-    ApiResponse.error(res, 'title, category et confidentialityLevel requis', HttpStatus.BAD_REQUEST);
-    return;
-  }
+    console.log(`[Upload Controller] Fichier reçu: "${file.originalname}", taille: ${file.size}, mime: ${file.mimetype}`);
 
-  const category = body.category as DocumentCategory;
-  const confidentialityLevel = body.confidentialityLevel as ConfidentialityLevel;
-  if (!Object.values(DocumentCategory).includes(category) || !Object.values(ConfidentialityLevel).includes(confidentialityLevel)) {
-    ApiResponse.error(res, 'category ou confidentialityLevel invalide', HttpStatus.BAD_REQUEST);
-    return;
-  }
+    const body = req.body as { title?: string; description?: string; category?: string; confidentialityLevel?: string; tags?: string };
+    if (!body.title || !body.category || !body.confidentialityLevel) {
+      ApiResponse.error(res, 'title, category et confidentialityLevel requis', HttpStatus.BAD_REQUEST);
+      return;
+    }
 
-  const tags = body.tags ? (Array.isArray(body.tags) ? body.tags : JSON.parse(body.tags || '[]')) : [];
-  const ipAddress = req.ip ?? req.socket.remoteAddress ?? 'unknown';
-  const doc = await documentService.upload(
-    file,
-    {
-      title: body.title,
-      description: body.description ?? null,
-      category,
-      confidentialityLevel,
-      tags,
-    },
-    req.user!.userId,
-    ipAddress
-  );
-  ApiResponse.created(res, doc);
+    const category = body.category as DocumentCategory;
+    const confidentialityLevel = body.confidentialityLevel as ConfidentialityLevel;
+    if (!Object.values(DocumentCategory).includes(category) || !Object.values(ConfidentialityLevel).includes(confidentialityLevel)) {
+      ApiResponse.error(res, 'category ou confidentialityLevel invalide', HttpStatus.BAD_REQUEST);
+      return;
+    }
+
+    const tags = body.tags ? (Array.isArray(body.tags) ? body.tags : JSON.parse(body.tags || '[]')) : [];
+    const ipAddress = req.ip ?? req.socket.remoteAddress ?? 'unknown';
+    const doc = await documentService.upload(
+      file,
+      {
+        title: body.title,
+        description: body.description ?? null,
+        category,
+        confidentialityLevel,
+        tags,
+      },
+      req.user!.userId,
+      ipAddress
+    );
+    ApiResponse.created(res, doc);
+  } catch (error) {
+    console.log('[Upload Controller] ERREUR complète:', error);
+    throw error;
+  }
 };
 
 export const update = async (req: Request, res: Response): Promise<void> => {

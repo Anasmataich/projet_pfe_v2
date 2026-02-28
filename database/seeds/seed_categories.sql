@@ -10,12 +10,13 @@ BEGIN;
 -- Hash bcrypt (rounds=12)
 -- ─────────────────────────────────────────────
 
+-- Hash bcrypt correct pour le mot de passe : Test@1234 (rounds=12, généré via bcryptjs)
 INSERT INTO users (id, email, password_hash, role, status, first_name, last_name) VALUES
-  (uuid_generate_v4(), 'cadre@ged.gov.ma',      '$2b$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', 'CADRE',       'ACTIVE', 'Ahmed',   'Benali'),
-  (uuid_generate_v4(), 'inspecteur@ged.gov.ma', '$2b$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', 'INSPECTEUR',  'ACTIVE', 'Fatima',  'Zahra'),
-  (uuid_generate_v4(), 'rh@ged.gov.ma',         '$2b$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', 'RH',          'ACTIVE', 'Hassan',  'Moussaoui'),
-  (uuid_generate_v4(), 'comptable@ged.gov.ma',  '$2b$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', 'COMPTABLE',   'ACTIVE', 'Karima',  'El Idrissi'),
-  (uuid_generate_v4(), 'consultant@ged.gov.ma', '$2b$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', 'CONSULTANT',  'ACTIVE', 'Youssef', 'Amine')
+  (uuid_generate_v4(), 'cadre@ged.gov.ma',      '$2a$12$VzWbgJoRfBKokxIWqpn9r.WODXlMOhS64gxMNVTZogQTv/2/cIf4y', 'CADRE',       'ACTIVE', 'Ahmed',   'Benali'),
+  (uuid_generate_v4(), 'inspecteur@ged.gov.ma', '$2a$12$VzWbgJoRfBKokxIWqpn9r.WODXlMOhS64gxMNVTZogQTv/2/cIf4y', 'INSPECTEUR',  'ACTIVE', 'Fatima',  'Zahra'),
+  (uuid_generate_v4(), 'rh@ged.gov.ma',         '$2a$12$VzWbgJoRfBKokxIWqpn9r.WODXlMOhS64gxMNVTZogQTv/2/cIf4y', 'RH',          'ACTIVE', 'Hassan',  'Moussaoui'),
+  (uuid_generate_v4(), 'comptable@ged.gov.ma',  '$2a$12$VzWbgJoRfBKokxIWqpn9r.WODXlMOhS64gxMNVTZogQTv/2/cIf4y', 'COMPTABLE',   'ACTIVE', 'Karima',  'El Idrissi'),
+  (uuid_generate_v4(), 'consultant@ged.gov.ma', '$2a$12$VzWbgJoRfBKokxIWqpn9r.WODXlMOhS64gxMNVTZogQTv/2/cIf4y', 'CONSULTANT',  'ACTIVE', 'Youssef', 'Amine')
 ON CONFLICT (email) DO NOTHING;
 
 -- ─────────────────────────────────────────────

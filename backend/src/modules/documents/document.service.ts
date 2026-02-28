@@ -24,57 +24,87 @@ export const documentService = {
     userId: string,
     ipAddress = 'unknown'
   ): Promise<Document> => {
-    // 1. Calculer le hash du fichier (intégrité)
-    const fileHash = hashFile(file.buffer);
+    logger.info(`[Documents:Upload] Début — fichier: "${file.originalname}", taille: ${file.size}, mime: ${file.mimetype}, user: ${userId}`);
 
-    // 2. Chiffrer le fichier (AES-256)
-    const encryptedData = encrypt(file.buffer.toString('base64'));
-    const encryptedBuffer = Buffer.from(JSON.stringify(encryptedData));
+    let documentId: string;
+    let storageKey: string;
+    let fileHash: string;
 
-    // 3. Construire la clé de stockage
-    const documentId = generateUUID();
-    const safeFilename = sanitize(file.originalname);
-    const storageKey = storageService.buildDocumentKey(userId, documentId, 'v1.0', safeFilename);
+    try {
+      // 1. Calculer le hash du fichier (intégrité)
+      fileHash = hashFile(file.buffer);
+      logger.info(`[Documents:Upload] Step 1 — Hash SHA-256 calculé: ${fileHash.substring(0, 16)}…`);
 
-    // 4. Uploader vers MinIO
-    await storageService.uploadFile(storageKey, encryptedBuffer, file.mimetype, {
-      uploadedBy: userId,
-      originalFilename: file.originalname,
-    });
+      // 2. Chiffrer le fichier (AES-256)
+      const encryptedData = encrypt(file.buffer.toString('base64'));
+      const encryptedBuffer = Buffer.from(JSON.stringify(encryptedData));
+      logger.info(`[Documents:Upload] Step 2 — Fichier chiffré (AES-256-GCM), taille chiffrée: ${encryptedBuffer.length}`);
 
-    // 5. Enregistrer en base de données
-    const result = await db.query(
-      `INSERT INTO documents 
-       (id, title, description, category, confidentiality_level, status, storage_key,
-        original_filename, mime_type, file_size, file_hash, version, tags, uploaded_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
-       RETURNING *`,
-      [
-        documentId, data.title, data.description ?? null, data.category,
-        data.confidentialityLevel, DocumentStatus.BROUILLON, storageKey,
-        file.originalname, file.mimetype, file.size, fileHash,
-        'v1.0', data.tags ?? [], userId,
-      ]
-    );
+      // 3. Construire la clé de stockage
+      documentId = generateUUID();
+      const safeFilename = sanitize(file.originalname);
+      storageKey = storageService.buildDocumentKey(userId, documentId, 'v1.0', safeFilename);
+      logger.info(`[Documents:Upload] Step 3 — Clé de stockage: ${storageKey}`);
 
-    const document = mapRowToDocument(result.rows[0]);
+      // 4. Uploader vers MinIO
+      logger.info(`[Documents:Upload] Step 4 — Upload vers MinIO en cours…`);
+      await storageService.uploadFile(storageKey, encryptedBuffer, file.mimetype, {
+        uploadedBy: userId,
+        originalFilename: file.originalname,
+      });
+      logger.info(`[Documents:Upload] Step 4 — Upload MinIO réussi ✓`);
+    } catch (err) {
+      const error = err as Error & { code?: string; $metadata?: unknown };
+      logger.error(`[Documents:Upload] ERREUR lors de l'upload vers MinIO — message: ${error.message}`);
+      logger.error(`[Documents:Upload] Code erreur S3: ${error.code ?? 'N/A'}`);
+      logger.error(`[Documents:Upload] Stack: ${error.stack}`);
+      console.log('[Documents:Upload] Erreur complète:', error);
+      throw AppError.internal(`Impossible d'uploader le fichier : ${error.message}`);
+    }
 
-    // 6. Audit
-    await createAuditLog({
-      userId,
-      action: AuditAction.DOC_UPLOAD,
-      resourceType: 'document',
-      resourceId: documentId,
-      ipAddress,
-      details: { title: data.title, storageKey },
-      success: true,
-    });
+    try {
+      // 5. Enregistrer en base de données
+      logger.info(`[Documents:Upload] Step 5 — Insertion en BDD…`);
+      const result = await db.query(
+        `INSERT INTO documents 
+         (id, title, description, category, confidentiality_level, status, storage_key,
+          original_filename, mime_type, file_size, file_hash, version, tags, uploaded_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+         RETURNING *`,
+        [
+          documentId, data.title, data.description ?? null, data.category,
+          data.confidentialityLevel, DocumentStatus.BROUILLON, storageKey,
+          file.originalname, file.mimetype, file.size, fileHash,
+          'v1.0', data.tags ?? [], userId,
+        ]
+      );
 
-    // 7. Déclencher l'analyse IA en arrière-plan (async)
-    void documentService.triggerAIAnalysis(documentId, storageKey);
+      const document = mapRowToDocument(result.rows[0]);
+      logger.info(`[Documents:Upload] Step 5 — Document inséré en BDD ✓ (id: ${documentId})`);
 
-    logger.info(`[Documents] Document uploadé : ${documentId} par ${userId}`);
-    return document;
+      // 6. Audit
+      await createAuditLog({
+        userId,
+        action: AuditAction.DOC_UPLOAD,
+        resourceType: 'document',
+        resourceId: documentId,
+        ipAddress,
+        details: { title: data.title, storageKey },
+        success: true,
+      });
+
+      // 7. Déclencher l'analyse IA en arrière-plan (async)
+      void documentService.triggerAIAnalysis(documentId, storageKey);
+
+      logger.info(`[Documents:Upload] Document uploadé avec succès : ${documentId} par ${userId}`);
+      return document;
+    } catch (err) {
+      const error = err as Error;
+      logger.error(`[Documents:Upload] ERREUR lors de l'insertion en BDD — message: ${error.message}`);
+      logger.error(`[Documents:Upload] Stack: ${error.stack}`);
+      console.log('[Documents:Upload] Erreur complète:', error);
+      throw AppError.internal(`Erreur lors de l'enregistrement du document : ${error.message}`);
+    }
   },
 
   /**
